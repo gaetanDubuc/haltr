@@ -13,9 +13,10 @@ struct HaltrApp: App {
             .tabViewStyle(.verticalPage)
             #else
             TabView {
-                Tab("Exercices", systemImage: "dumbbell") { ExercisesView() }
                 Tab("Minuteur", systemImage: "timer") { NavigationStack { TimerView() } }
+                Tab("Exercices", systemImage: "dumbbell") { ExercisesView() }
             }
+            .tint(.orange)
             #endif
         }
         // Store syncs between iPhone and Watch through the iCloud container in the entitlements.
