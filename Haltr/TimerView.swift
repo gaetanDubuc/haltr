@@ -1,9 +1,8 @@
 import SwiftUI
-import UserNotifications
-import WatchKit
 
 struct TimerView: View {
     @State private var timer = RestTimer()
+    @State private var ringer = Ringer()
     @State private var showCustom = false
     @State private var minutes = 2
     @State private var seconds = 0
@@ -15,12 +14,11 @@ struct TimerView: View {
             if timer.isIdle { presetGrid } else { running }
         }
         .navigationTitle("Minuteur")
-        .task { _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) }
         .task(id: timer.endDate) {
             guard let end = timer.endDate else { return }
             try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow))
             guard !Task.isCancelled, timer.endDate == end else { return }
-            WKInterfaceDevice.current().play(.notification)
+            // Ringing itself is done by the system alarm (Ringer); just reset the UI.
             timer.cancel()
         }
         .sheet(isPresented: $showCustom) { customPicker }
@@ -83,34 +81,27 @@ struct TimerView: View {
 
     private func start(_ duration: TimeInterval) {
         timer.start(duration)
-        scheduleNotification()
+        scheduleRing()
     }
 
     private func togglePause() {
         if timer.isPaused {
             timer.resume()
-            scheduleNotification()
+            scheduleRing()
         } else {
             timer.pause()
-            UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+            ringer.cancel()
         }
     }
 
     private func cancel() {
         timer.cancel()
-        UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+        ringer.cancel()
     }
 
-    // Fires if the app is in the background when the rest ends.
-    private func scheduleNotification() {
-        let center = UNUserNotificationCenter.current()
-        center.removeAllPendingNotificationRequests()
-        let content = UNMutableNotificationContent()
-        content.title = "Repos terminé"
-        content.body = "Série suivante 💪"
-        content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, timer.remaining()), repeats: false)
-        center.add(UNNotificationRequest(identifier: "rest", content: content, trigger: trigger))
+    private func scheduleRing() {
+        guard let end = timer.endDate else { return }
+        Task { await ringer.schedule(at: end) }
     }
 
     private func format(_ t: TimeInterval) -> String {

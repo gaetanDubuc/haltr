@@ -3,10 +3,10 @@ import SwiftData
 
 @Model
 final class Exercise {
-    var name: String
-    var createdAt: Date
+    var name: String = ""
+    var createdAt: Date = Date.now
     @Relationship(deleteRule: .cascade, inverse: \WorkSet.exercise)
-    var sets: [WorkSet] = []
+    var sets: [WorkSet]? = []
 
     init(name: String) {
         self.name = name
@@ -16,9 +16,9 @@ final class Exercise {
 
 @Model
 final class WorkSet {
-    var weight: Double
-    var reps: Int
-    var date: Date
+    var weight: Double = 0
+    var reps: Int = 0
+    var date: Date = Date.now
     var exercise: Exercise?
 
     init(weight: Double, reps: Int) {

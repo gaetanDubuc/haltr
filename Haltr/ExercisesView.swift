@@ -37,7 +37,7 @@ struct ExerciseDetailView: View {
     @State private var reps = 10
 
     private var days: [(day: Date, sets: [WorkSet])] {
-        Dictionary(grouping: exercise.sets) { Calendar.current.startOfDay(for: $0.date) }
+        Dictionary(grouping: exercise.sets ?? []) { Calendar.current.startOfDay(for: $0.date) }
             .map { ($0.key, $0.value.sorted { $0.date < $1.date }) }
             .sorted { $0.day > $1.day }
     }
@@ -70,7 +70,7 @@ struct ExerciseDetailView: View {
         .navigationTitle(exercise.name)
         .onAppear {
             // Pre-fill with the last set so logging the next one is one tap.
-            if let last = exercise.sets.max(by: { $0.date < $1.date }) {
+            if let last = exercise.sets?.max(by: { $0.date < $1.date }) {
                 weight = last.weight
                 reps = last.reps
             }

@@ -2,27 +2,58 @@ name: Haltr
 options:
   bundleIdPrefix: com.gaetandubuc
   deploymentTarget:
+    iOS: "26.1"
     watchOS: "11.0"
+settings:
+  base:
+    DEVELOPMENT_TEAM: 7AH4K66NG4
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_CFBundleDisplayName: Haltr
 targets:
   Haltr:
     type: application
-    platform: watchOS
+    platform: iOS
     sources: [Haltr]
+    dependencies:
+      - target: HaltrWatch
+    info:
+      path: Config/Haltr-Info.plist
+      properties:
+        NSAlarmKitUsageDescription: Haltr sonne à la fin de ton temps de repos.
+    entitlements:
+      path: Config/Haltr.entitlements
+      properties: &icloud
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.gaetandubuc.haltr]
+        com.apple.developer.icloud-services: [CloudKit]
+        aps-environment: development
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.gaetandubuc.haltr
-      GENERATE_INFOPLIST_FILE: YES
-      INFOPLIST_KEY_CFBundleDisplayName: Haltr
+      INFOPLIST_KEY_UIBackgroundModes: remote-notification
+      INFOPLIST_KEY_UILaunchScreen_Generation: YES
+      TARGETED_DEVICE_FAMILY: "1"
+  HaltrWatch:
+    type: application
+    platform: watchOS
+    sources: [Haltr]
+    info:
+      path: Config/HaltrWatch-Info.plist
+      properties:
+        WKBackgroundModes: [alarm]
+    entitlements:
+      path: Config/HaltrWatch.entitlements
+      properties: *icloud
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.gaetandubuc.haltr.watchkitapp
+      PRODUCT_MODULE_NAME: Haltr
       INFOPLIST_KEY_WKApplication: YES
-      INFOPLIST_KEY_WKWatchOnly: YES
-      MARKETING_VERSION: "1.0"
-      CURRENT_PROJECT_VERSION: "1"
-      SWIFT_VERSION: "6.0"
+      INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.gaetandubuc.haltr
   HaltrTests:
     type: bundle.unit-test
-    platform: watchOS
+    platform: iOS
     sources: [HaltrTests]
     dependencies:
       - target: Haltr
-    settings:
-      GENERATE_INFOPLIST_FILE: YES
-      SWIFT_VERSION: "6.0"
