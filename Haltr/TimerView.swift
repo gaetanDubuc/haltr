@@ -27,36 +27,29 @@ struct TimerView: View {
     // MARK: - Watch
 
     #if os(watchOS)
-    private let presets = [60, 180, 300, 600, 900, 1800, 3600, 7200]
+    // shortcut: pins stored as comma-separated seconds, defaults to the user's own Clock pins.
+    @AppStorage("pinnedTimers") private var pinnedRaw = "90,75,45"
+    @State private var pinTarget: Int?
+    @State private var isEditing = false
+
+    private var pinned: [Int] { pinnedRaw.split(separator: ",").compactMap { Int($0) } }
 
     @ViewBuilder private var content: some View {
         if timer.isIdle {
             ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(spacing: 6), count: 3), spacing: 6) {
-                    ForEach(presets, id: \.self) { s in
-                        Button { start(s) } label: { presetLabel(s) }
-                            .buttonStyle(.plain)
-                    }
-                    Button { showCustom = true } label: {
-                        circle { Text("Autre").font(.system(size: 15, weight: .semibold)) }
-                    }
-                    .buttonStyle(.plain)
-                }
-                if !recents.isEmpty {
-                    Text("Récents").font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
-                    ForEach(recents, id: \.self) { s in
-                        Button { start(s) } label: {
-                            HStack {
-                                Text(format(TimeInterval(s))).font(.title3.monospacedDigit())
-                                Spacer()
-                                Image(systemName: "play.fill").foregroundStyle(.orange)
-                            }
-                        }
-                    }
-                }
+                let others = recents.filter { !pinned.contains($0) }
+                if !pinned.isEmpty { section("Épinglé(s)", pinned, withAdd: others.isEmpty) }
+                if !others.isEmpty || pinned.isEmpty { section("Récents", others, withAdd: true) }
+                Button(isEditing ? "OK" : "Modifier") { isEditing.toggle() }
+                    .buttonBorderShape(.capsule)
             }
             .navigationTitle("Minuteurs")
             .sheet(isPresented: $showCustom) { watchPicker }
+            .confirmationDialog("", isPresented: Binding(get: { pinTarget != nil }, set: { if !$0 { pinTarget = nil } })) {
+                if let s = pinTarget {
+                    Button(pinned.contains(s) ? "Désépingler" : "Épingler") { togglePin(s) }
+                }
+            }
         } else {
             VStack(spacing: 8) {
                 ring(lineWidth: 7, font: .system(size: 34, weight: .medium))
@@ -71,20 +64,57 @@ struct TimerView: View {
         }
     }
 
-    private func presetLabel(_ s: Int) -> some View {
-        circle {
-            VStack(spacing: -2) {
-                Text("\(s >= 3600 ? s / 3600 : s / 60)").font(.system(size: 22, weight: .semibold))
-                Text(s >= 3600 ? "H" : "MIN").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
+    private func section(_ title: String, _ items: [Int], withAdd: Bool) -> some View {
+        VStack(alignment: .leading) {
+            Text(title).font(.headline)
+            LazyVGrid(columns: [GridItem(spacing: 10), GridItem()], spacing: 10) {
+                ForEach(items, id: \.self) { s in
+                    tile(s)
+                        .overlay(alignment: .topLeading) {
+                            if isEditing { Image(systemName: "minus.circle.fill").font(.title3).foregroundStyle(.white, .red) }
+                        }
+                        .onTapGesture { isEditing ? remove(s) : start(s) }
+                        .onLongPressGesture { pinTarget = s }
+                }
+                if withAdd {
+                    Image(systemName: "plus")
+                        .font(.system(size: 30, weight: .medium))
+                        .frame(maxWidth: .infinity)
+                        .aspectRatio(1, contentMode: .fit)
+                        .background(Circle().fill(Color(white: 0.17)))
+                        .contentShape(Circle())
+                        .onTapGesture { showCustom = true }
+                }
             }
         }
+        .padding(.bottom, 8)
     }
 
-    private func circle<Label: View>(@ViewBuilder _ label: () -> Label) -> some View {
-        label()
-            .frame(maxWidth: .infinity)
-            .aspectRatio(1, contentMode: .fit)
-            .background(Circle().fill(.gray.opacity(0.25)))
+    /// Clock-app tile: dark disc, orange rim, "1:30" + orange unit.
+    private func tile(_ s: Int) -> some View {
+        let (value, unit): (String, String) =
+            s < 60 ? ("\(s)", "S")
+            : s < 3600 ? (s % 60 == 0 ? "\(s / 60)" : "\(s / 60):\(String(format: "%02d", s % 60))", "MIN")
+            : (s % 3600 == 0 ? "\(s / 3600)" : "\(s / 3600):\(String(format: "%02d", s % 3600 / 60))", "H")
+        return VStack(spacing: -2) {
+            Text(value).font(.system(size: 30, weight: .semibold).monospacedDigit()).minimumScaleFactor(0.6)
+            Text(unit).font(.system(size: 13, weight: .bold)).foregroundStyle(.orange)
+        }
+        .frame(maxWidth: .infinity)
+        .aspectRatio(1, contentMode: .fit)
+        .background(Circle().fill(Color(white: 0.17)))
+        .overlay(Circle().strokeBorder(.orange, lineWidth: 3))
+        .contentShape(Circle())
+    }
+
+    private func remove(_ s: Int) {
+        pinnedRaw = pinned.filter { $0 != s }.map(String.init).joined(separator: ",")
+        recentsRaw = recents.filter { $0 != s }.map(String.init).joined(separator: ",")
+    }
+
+    private func togglePin(_ s: Int) {
+        let list = pinned.contains(s) ? pinned.filter { $0 != s } : pinned + [s]
+        pinnedRaw = list.map(String.init).joined(separator: ",")
     }
 
     private var watchPicker: some View {
