@@ -18,7 +18,7 @@ struct TimerView: View {
     private var pickedSeconds: Int { hours * 3600 + minutes * 60 + seconds }
 
     var body: some View {
-        content
+        container
             .task(id: timer.endDate) {
                 guard let end = timer.endDate else { return }
                 try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow))
@@ -26,6 +26,7 @@ struct TimerView: View {
                 guard !Task.isCancelled, timer.endDate == end else { return }
                 #if os(watchOS)
                 WKInterfaceDevice.current().play(.notification) // fallback when the app is on screen
+                finished = timer.duration
                 #endif
                 timer.cancel()
             }
@@ -42,6 +43,27 @@ struct TimerView: View {
     private var pinned: [Int] { pinnedRaw.split(separator: ",").compactMap { Int($0) } }
 
     @State private var showRunning = false
+    @State private var finished: TimeInterval?
+    @Environment(\.scenePhase) private var scenePhase
+
+    // Own stack so the end-of-timer task and the Terminé page outlive the pushed running page.
+    private var container: some View {
+        NavigationStack { content }
+        .fullScreenCover(isPresented: Binding(get: { finished != nil }, set: { if !$0 { dismissFinished() } })) {
+            finishedPage
+        }
+        #if DEBUG
+        // `-demoTimer N` starts an N-second timer at launch, to check the flow on the simulator without taps.
+        .onAppear {
+            let n = UserDefaults.standard.integer(forKey: "demoTimer")
+            if n > 0, timer.isIdle, finished == nil { start(n) }
+        }
+        #endif
+        .onChange(of: scenePhase) { old, new in
+            // Lowering the wrist dismisses the "Terminé" page, like the Clock app.
+            if old == .active, new != .active, finished != nil { dismissFinished() }
+        }
+    }
 
     // Like the Clock app: tapping a timer always opens its own page; going back keeps it running.
     private var content: some View {
@@ -65,6 +87,7 @@ struct TimerView: View {
                 .controlSize(.small)
         }
         .navigationTitle("Minuteurs")
+        .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $showRunning) { runningPage }
         .sheet(isPresented: $showCustom) { watchPicker }
         .confirmationDialog("", isPresented: Binding(get: { pinTarget != nil }, set: { if !$0 { pinTarget = nil } })) {
@@ -73,6 +96,52 @@ struct TimerView: View {
             }
         }
         .onChange(of: timer.isIdle) { _, idle in if idle { showRunning = false } }
+    }
+
+    /// Clock-app "Terminé" screen: full orange, dark ring, ✕ to stop, ↻ to restart.
+    private var finishedPage: some View {
+        ZStack {
+            Color(red: 0.94, green: 0.63, blue: 0.33).ignoresSafeArea()
+            Circle().strokeBorder(Color(red: 0.80, green: 0.46, blue: 0.18), lineWidth: 5)
+                .padding(.horizontal, 12)
+                .ignoresSafeArea()
+            VStack(spacing: 0) {
+                Text("Minuteur").font(.headline)
+                Text("Terminé").font(.system(size: 40, weight: .regular)).minimumScaleFactor(0.6)
+                Text(Duration.seconds(finished ?? 0).formatted(.units(width: .abbreviated))).font(.headline)
+            }
+            .foregroundStyle(.black)
+            VStack {
+                Spacer()
+                HStack {
+                    finishedButton("xmark") { dismissFinished() }
+                    Spacer()
+                    finishedButton("arrow.counterclockwise") {
+                        let again = Int(finished ?? 0)
+                        dismissFinished()
+                        start(again)
+                    }
+                }
+            }
+            .ignoresSafeArea()
+            .padding(.horizontal, 8)
+            .padding(.bottom, 4)
+        }
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func finishedButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(Color(red: 0.35, green: 0.2, blue: 0.08))
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color(red: 0.98, green: 0.82, blue: 0.56)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func dismissFinished() {
+        finished = nil
+        ringer.cancel() // stops the alarm haptics
     }
 
     private var runningPage: some View {
@@ -90,8 +159,8 @@ struct TimerView: View {
 
     private func section(_ title: String, _ items: [Int], withAdd: Bool) -> some View {
         VStack(alignment: .leading) {
-            Text(title).font(.headline)
-            LazyVGrid(columns: [GridItem(spacing: 10), GridItem()], spacing: 10) {
+            Text(title).font(.system(size: 16, weight: .semibold))
+            LazyVGrid(columns: [GridItem(spacing: 12), GridItem()], spacing: 12) {
                 ForEach(items, id: \.self) { s in
                     tile(s)
                         .overlay(alignment: .topLeading) {
@@ -106,6 +175,7 @@ struct TimerView: View {
                 }
             }
         }
+        .padding(.horizontal, 22)
         .padding(.bottom, 8)
     }
 
@@ -117,7 +187,7 @@ struct TimerView: View {
             : (s % 3600 == 0 ? "\(s / 3600)" : "\(s / 3600):\(String(format: "%02d", s % 3600 / 60))", "H")
         return disc(rim: true) {
             VStack(spacing: -2) {
-                Text(value).font(.system(size: 30, weight: .semibold).monospacedDigit()).minimumScaleFactor(0.6)
+                Text(value).font(.system(size: 30, weight: .medium).monospacedDigit()).minimumScaleFactor(0.6)
                 Text(unit).font(.system(size: 13, weight: .bold)).foregroundStyle(.orange)
             }
         }
@@ -161,6 +231,9 @@ struct TimerView: View {
     // MARK: - iPhone
 
     #else
+    // Already wrapped in a NavigationStack by the app.
+    private var container: some View { content }
+
     @ViewBuilder private var content: some View {
         VStack(spacing: 0) {
             Group {
