@@ -14,6 +14,7 @@ final class Ringer: NSObject, WKExtendedRuntimeSessionDelegate {
         session.delegate = self
         session.start(at: date)
         self.session = session
+        print("[Ringer] scheduled at \(date), state=\(session.state.rawValue)")
     }
 
     func cancel() {
@@ -22,6 +23,7 @@ final class Ringer: NSObject, WKExtendedRuntimeSessionDelegate {
     }
 
     nonisolated func extendedRuntimeSessionDidStart(_ session: WKExtendedRuntimeSession) {
+        print("[Ringer] did start")
         session.notifyUser(hapticType: .notification) { next in
             next.pointee = .notification
             return 1.5
@@ -29,7 +31,9 @@ final class Ringer: NSObject, WKExtendedRuntimeSessionDelegate {
     }
 
     nonisolated func extendedRuntimeSessionWillExpire(_ session: WKExtendedRuntimeSession) {}
-    nonisolated func extendedRuntimeSession(_ session: WKExtendedRuntimeSession, didInvalidateWith reason: WKExtendedRuntimeSessionInvalidationReason, error: Error?) {}
+    nonisolated func extendedRuntimeSession(_ session: WKExtendedRuntimeSession, didInvalidateWith reason: WKExtendedRuntimeSessionInvalidationReason, error: Error?) {
+        print("[Ringer] invalidated reason=\(reason.rawValue) error=\(String(describing: error))")
+    }
 }
 
 #else

@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(watchOS)
+import WatchKit
+#endif
 
 /// Copy of Apple's Clock › Timer: presets grid + custom picker, orange ring, round Cancel / Pause buttons.
 struct TimerView: View {
@@ -20,7 +23,11 @@ struct TimerView: View {
                 guard let end = timer.endDate else { return }
                 try? await Task.sleep(for: .seconds(end.timeIntervalSinceNow))
                 // Ringing is done by the system alarm (Ringer); just reset the UI.
-                if !Task.isCancelled, timer.endDate == end { timer.cancel() }
+                guard !Task.isCancelled, timer.endDate == end else { return }
+                #if os(watchOS)
+                WKInterfaceDevice.current().play(.notification) // fallback when the app is on screen
+                #endif
+                timer.cancel()
             }
     }
 
@@ -34,35 +41,51 @@ struct TimerView: View {
 
     private var pinned: [Int] { pinnedRaw.split(separator: ",").compactMap { Int($0) } }
 
-    @ViewBuilder private var content: some View {
-        if timer.isIdle {
-            ScrollView {
-                let others = recents.filter { !pinned.contains($0) }
-                if !pinned.isEmpty { section("Épinglé(s)", pinned, withAdd: others.isEmpty) }
-                if !others.isEmpty || pinned.isEmpty { section("Récents", others, withAdd: true) }
-                Button(isEditing ? "OK" : "Modifier") { isEditing.toggle() }
-                    .buttonBorderShape(.capsule)
-                    .controlSize(.small)
-            }
-            .navigationTitle("Minuteurs")
-            .sheet(isPresented: $showCustom) { watchPicker }
-            .confirmationDialog("", isPresented: Binding(get: { pinTarget != nil }, set: { if !$0 { pinTarget = nil } })) {
-                if let s = pinTarget {
-                    Button(pinned.contains(s) ? "Désépingler" : "Épingler") { togglePin(s) }
+    @State private var showRunning = false
+
+    // Like the Clock app: tapping a timer always opens its own page; going back keeps it running.
+    private var content: some View {
+        ScrollView {
+            if !timer.isIdle {
+                Button { showRunning = true } label: {
+                    HStack {
+                        Image(systemName: "timer").foregroundStyle(.orange)
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            Text(format(timer.remaining(at: context.date).rounded(.up))).monospacedDigit()
+                        }
+                    }
                 }
+                .padding(.bottom, 6)
             }
-        } else {
-            VStack(spacing: 8) {
-                ring(lineWidth: 7, font: .system(size: 34, weight: .medium))
-                HStack {
-                    roundButton("xmark", background: .gray.opacity(0.3), foreground: .white, action: cancel)
-                    Spacer()
-                    roundButton(timer.isPaused ? "play.fill" : "pause.fill",
-                                background: .orange.opacity(0.3), foreground: .orange, action: togglePause)
-                }
-            }
-            .padding(.horizontal, 4)
+            let others = recents.filter { !pinned.contains($0) }
+            if !pinned.isEmpty { section("Épinglé(s)", pinned, withAdd: others.isEmpty) }
+            if !others.isEmpty || pinned.isEmpty { section("Récents", others, withAdd: true) }
+            Button(isEditing ? "OK" : "Modifier") { isEditing.toggle() }
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
         }
+        .navigationTitle("Minuteurs")
+        .navigationDestination(isPresented: $showRunning) { runningPage }
+        .sheet(isPresented: $showCustom) { watchPicker }
+        .confirmationDialog("", isPresented: Binding(get: { pinTarget != nil }, set: { if !$0 { pinTarget = nil } })) {
+            if let s = pinTarget {
+                Button(pinned.contains(s) ? "Désépingler" : "Épingler") { togglePin(s) }
+            }
+        }
+        .onChange(of: timer.isIdle) { _, idle in if idle { showRunning = false } }
+    }
+
+    private var runningPage: some View {
+        VStack(spacing: 8) {
+            ring(lineWidth: 7, font: .system(size: 34, weight: .medium))
+            HStack {
+                roundButton("xmark", background: .gray.opacity(0.3), foreground: .white, action: cancel)
+                Spacer()
+                roundButton(timer.isPaused ? "play.fill" : "pause.fill",
+                            background: .orange.opacity(0.3), foreground: .orange, action: togglePause)
+            }
+        }
+        .padding(.horizontal, 4)
     }
 
     private func section(_ title: String, _ items: [Int], withAdd: Bool) -> some View {
@@ -260,6 +283,9 @@ struct TimerView: View {
 
     private func start(_ seconds: Int) {
         timer.start(TimeInterval(seconds))
+        #if os(watchOS)
+        showRunning = true
+        #endif
         recentsRaw = ([seconds] + recents.filter { $0 != seconds }).prefix(5).map(String.init).joined(separator: ",")
         scheduleRing()
     }
