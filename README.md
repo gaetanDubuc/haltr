@@ -1,16 +1,13 @@
-# haltr
+# Haltr
 
-A new Flutter project.
+App de muscu watchOS-first (Swift / SwiftUI / SwiftData) :
+- **Minuteur** de repos, façon app Minuteur d'Apple (préréglages, pause, vibration à la fin, notification si l'app est en arrière-plan).
+- **Exercices** : pour chaque exo, note les séries (poids + répétitions), historique par jour.
 
-## Getting Started
+## Lancer
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```sh
+brew install xcodegen
+xcodegen        # génère Haltr.xcodeproj
+open Haltr.xcodeproj
+```
