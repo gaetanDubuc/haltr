@@ -42,6 +42,7 @@ struct TimerView: View {
                 if !others.isEmpty || pinned.isEmpty { section("Récents", others, withAdd: true) }
                 Button(isEditing ? "OK" : "Modifier") { isEditing.toggle() }
                     .buttonBorderShape(.capsule)
+                    .controlSize(.small)
             }
             .navigationTitle("Minuteurs")
             .sheet(isPresented: $showCustom) { watchPicker }
@@ -77,12 +78,7 @@ struct TimerView: View {
                         .onLongPressGesture { pinTarget = s }
                 }
                 if withAdd {
-                    Image(systemName: "plus")
-                        .font(.system(size: 30, weight: .medium))
-                        .frame(maxWidth: .infinity)
-                        .aspectRatio(1, contentMode: .fit)
-                        .background(Circle().fill(Color(white: 0.17)))
-                        .contentShape(Circle())
+                    disc(rim: false) { Image(systemName: "plus").font(.system(size: 34, weight: .medium)) }
                         .onTapGesture { showCustom = true }
                 }
             }
@@ -96,15 +92,21 @@ struct TimerView: View {
             s < 60 ? ("\(s)", "S")
             : s < 3600 ? (s % 60 == 0 ? "\(s / 60)" : "\(s / 60):\(String(format: "%02d", s % 60))", "MIN")
             : (s % 3600 == 0 ? "\(s / 3600)" : "\(s / 3600):\(String(format: "%02d", s % 3600 / 60))", "H")
-        return VStack(spacing: -2) {
-            Text(value).font(.system(size: 30, weight: .semibold).monospacedDigit()).minimumScaleFactor(0.6)
-            Text(unit).font(.system(size: 13, weight: .bold)).foregroundStyle(.orange)
+        return disc(rim: true) {
+            VStack(spacing: -2) {
+                Text(value).font(.system(size: 30, weight: .semibold).monospacedDigit()).minimumScaleFactor(0.6)
+                Text(unit).font(.system(size: 13, weight: .bold)).foregroundStyle(.orange)
+            }
         }
-        .frame(maxWidth: .infinity)
-        .aspectRatio(1, contentMode: .fit)
-        .background(Circle().fill(Color(white: 0.17)))
-        .overlay(Circle().strokeBorder(.orange, lineWidth: 3))
-        .contentShape(Circle())
+    }
+
+    /// The circle fills the column width; content is laid over it so it can't shrink the disc.
+    private func disc<Label: View>(rim: Bool, @ViewBuilder _ label: () -> Label) -> some View {
+        Circle().fill(Color(white: 0.17))
+            .overlay { if rim { Circle().strokeBorder(.orange, lineWidth: 3) } }
+            .overlay { label() }
+            .aspectRatio(1, contentMode: .fit)
+            .contentShape(Circle())
     }
 
     private func remove(_ s: Int) {

@@ -7,7 +7,7 @@ struct HaltrApp: App {
         WindowGroup {
             #if os(watchOS)
             TabView {
-                TimerView()
+                NavigationStack { TimerView() }
                 ExercisesView()
             }
             .tabViewStyle(.verticalPage)
