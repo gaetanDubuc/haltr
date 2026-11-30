@@ -58,3 +58,22 @@ targets:
     sources: [HaltrTests]
     dependencies:
       - target: Haltr
+  HaltrWatchUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources: [HaltrWatchUITests]
+    dependencies:
+      - target: HaltrWatch
+schemes:
+  HaltrWatch:
+    build:
+      targets:
+        HaltrWatch: all
+    test:
+      targets: [HaltrWatchUITests]
+  Haltr:
+    build:
+      targets:
+        Haltr: all
+    test:
+      targets: [HaltrTests]

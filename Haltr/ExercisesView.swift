@@ -45,14 +45,15 @@ struct ExerciseDetailView: View {
     var body: some View {
         List {
             Section {
+                // First so the next set (pre-filled from the last one) is one tap, no scrolling on the Watch.
+                Button("Ajouter la série", action: addSet)
+                    .tint(.orange)
                 Stepper(value: $weight, in: 0...500, step: 2.5) {
                     Text("\(weight.formatted()) kg")
                 }
                 Stepper(value: $reps, in: 1...100) {
                     Text("\(reps) reps")
                 }
-                Button("Ajouter la série", action: addSet)
-                    .tint(.orange)
             }
             ForEach(days, id: \.day) { day in
                 Section(day.day.formatted(date: .abbreviated, time: .omitted)) {

@@ -3,6 +3,15 @@ import SwiftData
 
 @main
 struct HaltrApp: App {
+    #if DEBUG
+    init() {
+        // UI tests: `-resetDefaults YES` starts from the default pinned timers and no recents.
+        if UserDefaults.standard.bool(forKey: "resetDefaults"), let id = Bundle.main.bundleIdentifier {
+            UserDefaults.standard.removePersistentDomain(forName: id)
+        }
+    }
+    #endif
+
     var body: some Scene {
         WindowGroup {
             #if os(watchOS)
